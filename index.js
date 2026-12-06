@@ -6,9 +6,9 @@
   'use strict';
 
   const PLUGIN_ID = '429-auto-switch';
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   const LS_KEY = 'qs429_' + PLUGIN_ID;
-  const TRIGGER_RE = /(?<!\d)429(?!\d)|too many requests|rate[\s_-]?limit/i;
+  const TRIGGER_RE = /(?<!\d)429(?!\d)|too\s?many\s?requests|rate[\s_-]?limit|resource\s?exhausted/i;
   const COOLDOWN_MS = 15_000;
   const DELAY_TIMEOUT = 3000;
   const TEST_URL = 'http://www.gstatic.com/generate_204';
@@ -318,6 +318,37 @@
     }
   }
 
+  // 通道4：聊天正文观察。TT 的 LLM 请求由 Rust 后端发起，前端 fetch 看不到 429；
+  // 错误会作为文本直接渲染进聊天区（如 "status: 429"、"Resource exhausted"）。
+  // 只盯聊天容器，不观察整个 body——避免把本扩展面板里的状态文字误判为 429。
+  function installChatWatch() {
+    const attach = () => {
+      const chat = document.getElementById('chat');
+      if (!chat || chat.__qs429Observed) return !!chat;
+      chat.__qs429Observed = true;
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          try {
+            if (m.type === 'characterData') {
+              const t = m.target?.textContent ?? '';
+              if (TRIGGER_RE.test(t)) on429('chat');
+              continue;
+            }
+            for (const n of m.addedNodes) {
+              const t = n?.textContent ?? '';
+              if (TRIGGER_RE.test(t)) on429('chat');
+            }
+          } catch { /* ignore */ }
+        }
+      }).observe(chat, { childList: true, subtree: true, characterData: true });
+      return true;
+    };
+    if (!attach()) {
+      const iv = setInterval(() => { if (attach()) clearInterval(iv); }, 1000);
+      setTimeout(() => clearInterval(iv), 60000);
+    }
+  }
+
   // ---------- UI：扩展页内置设置面板（无悬浮球） ----------
   const ROOT_ID = 'qs429-settings';
 
@@ -399,6 +430,7 @@
       installFetchHook();
       installAjaxHook();
       installEventAndToastWatch();
+      installChatWatch();
       bindUI();
       // 扩展页容器可能晚于 APP_READY 渲染：挂载失败就轮询重试
       if (!mountUI()) {

@@ -2,7 +2,7 @@
   "display_name": "429 自动换节点",
   "name": "429-auto-switch",
   "id": "429-auto-switch",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "extension",
   "js": "index.js",
   "css": "style.css",

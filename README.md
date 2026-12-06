@@ -9,11 +9,16 @@
 - 429 过的节点进黑名单，本轮不再选中
 - 香港 / 台湾 / 澳门视为同一区，换区时整组排除
 
-## 检测通道（三条，任一命中即触发）
+## 检测通道（四条，任一命中即触发）
 
 1. 包裹 `window.fetch`，响应状态码 429 即触发
 2. 包裹 `jQuery.ajax`，jqXHR 失败且状态码 429 即触发
-3. 监听 `tauritavern:backend-error` 事件 + 观察 toastr 错误弹窗文本（含 429 / Too Many Requests / rate limit 即触发）
+3. 监听 `tauritavern:backend-error` 事件 + 观察 toastr 错误弹窗文本
+4. **观察聊天区 DOM**（TauriTavern 的 LLM 请求由 Rust 后端发起，前端 fetch 看不到 429；
+   错误会以文本形式直接渲染进聊天正文，如 `status: 429`、`Resource exhausted`）——
+   这是 TT 上的主力通道
+
+触发关键词：`429` / `Too Many Requests` / `rate limit` / `Resource exhausted`
 
 ## 安装
 
