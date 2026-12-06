@@ -1,0 +1,86 @@
+/* 429-auto-switch · 悬浮球与面板（前缀 qs429- 防污染） */
+#qs429-root .qs429-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 96px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(40, 44, 52, 0.92);
+  color: #ffd54f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000000;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  touch-action: none;
+}
+#qs429-root .qs429-fab svg {
+  width: 22px;
+  height: 22px;
+}
+#qs429-root .qs429-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 150px;
+  width: 260px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: rgba(30, 33, 40, 0.97);
+  color: #e8e8e8;
+  border-radius: 12px;
+  padding: 12px;
+  z-index: 2000001;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#qs429-root .qs429-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #ffd54f;
+}
+#qs429-root .qs429-status {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  word-break: break-all;
+  max-height: 96px;
+  overflow-y: auto;
+}
+#qs429-root .qs429-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#qs429-root .qs429-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #e8e8e8;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+#qs429-root .qs429-btns {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+#qs429-root .qs429-btns button {
+  flex: 1;
+  background: rgba(255, 213, 79, 0.15);
+  border: 1px solid rgba(255, 213, 79, 0.4);
+  border-radius: 6px;
+  color: #ffd54f;
+  padding: 5px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+#qs429-root .qs429-btns button:active {
+  background: rgba(255, 213, 79, 0.3);
+}

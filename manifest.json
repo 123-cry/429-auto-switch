@@ -1,0 +1,12 @@
+{
+  "display_name": "429 自动换节点",
+  "name": "429-auto-switch",
+  "id": "429-auto-switch",
+  "version": "1.0.0",
+  "type": "extension",
+  "js": "index.js",
+  "css": "style.css",
+  "author": "kimi",
+  "description": "检测到 429 限流时，自动通过 Clash/mihomo 外部控制器按「主力四国轮换 → 二线升级」策略切换节点",
+  "loading_order": 50
+}
