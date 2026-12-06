@@ -6,7 +6,7 @@
   'use strict';
 
   const PLUGIN_ID = '429-auto-switch';
-  const VERSION = '1.0.3';
+  const VERSION = '1.1.0';
   const LS_KEY = 'qs429_' + PLUGIN_ID;
   const TRIGGER_RE = /(?<!\d)429(?!\d)|too\s?many\s?requests|rate[\s_-]?limit|resource\s?exhausted/i;
   const COOLDOWN_MS = 15_000;
@@ -255,14 +255,22 @@
     switchCountry(source);
   }
 
-  // ---------- 三条检测通道 ----------
+  // ---------- 检测通道 ----------
   function installFetchHook() {
     try {
       if (typeof window.fetch !== 'function' || window.fetch.__qs429Wrapped) return;
       const origFetch = window.fetch;
       const wrapped = async function (...args) {
         const res = await origFetch.apply(this, args);
-        try { if (res.status === 429) on429('fetch'); } catch { /* ignore */ }
+        try {
+          if (res.status === 429) {
+            on429('fetch');
+          } else if (!res.ok) {
+            // 有些链路把上游 429 包成 500/502，错误文本里才带 429 字样
+            const t = await res.clone().text().catch(() => '');
+            if (TRIGGER_RE.test(t)) on429('fetch-body');
+          }
+        } catch { /* ignore */ }
         return res;
       };
       wrapped.__qs429Wrapped = true;
@@ -277,12 +285,72 @@
       const origAjax = jq.ajax;
       const wrapped = function (...args) {
         const jqXHR = origAjax.apply(this, args);
-        try { jqXHR?.fail?.((xhr) => { if (xhr?.status === 429) on429('ajax'); }); } catch { /* ignore */ }
+        try {
+          jqXHR?.fail?.((xhr) => {
+            if (xhr?.status === 429 || TRIGGER_RE.test(xhr?.responseText ?? '')) on429('ajax');
+          });
+        } catch { /* ignore */ }
         return jqXHR;
       };
       wrapped.__qs429Wrapped = true;
       jq.ajax = wrapped;
     } catch (e) { log('ajax hook 安装失败', e); }
+  }
+
+  // TT 专属主通道：订阅宿主的 LLM 请求日志（正文/摘要/测试连接等所有
+  // 酒馆内部请求都会进这个日志，429 在 errorMessage 里带 "status 429" 字样）
+  async function installLlmLogWatch() {
+    try {
+      await (window.__TAURITAVERN__?.ready ?? window.__TAURITAVERN_MAIN_READY__ ?? Promise.resolve());
+      const logsApi = window.__TAURITAVERN__?.api?.dev?.llmApiLogs;
+      if (!logsApi) { log('宿主无 llmApiLogs API，跳过日志监控通道'); return; }
+
+      let lastId = 0;
+      const asList = (v) => Array.isArray(v) ? v : (v?.entries ?? v?.items ?? []);
+
+      const readEntryText = async (id) => {
+        let t = '';
+        try { t = JSON.stringify(await logsApi.getPreview(id) ?? ''); } catch { /* ignore */ }
+        if (!TRIGGER_RE.test(t)) {
+          try { t += ' ' + JSON.stringify(await logsApi.getRaw(id) ?? ''); } catch { /* ignore */ }
+        }
+        return t;
+      };
+
+      const handleEntries = async (entries) => {
+        try {
+          for (const e of asList(entries)) {
+            const id = Number(e?.id ?? 0);
+            if (!id || id <= lastId) continue;
+            lastId = id;
+            if (e.ok === false) {
+              const text = await readEntryText(id);
+              if (TRIGGER_RE.test(text)) on429('llm-log');
+            }
+          }
+        } catch { /* ignore */ }
+      };
+
+      // 基准：已有历史日志不算新事件，只看启动后新增的
+      try {
+        const init = asList(await logsApi.index({ limit: 1 }));
+        if (init.length) lastId = Math.max(...init.map(e => Number(e?.id ?? 0)));
+      } catch { /* ignore */ }
+
+      let subscribed = false;
+      if (typeof logsApi.subscribeIndex === 'function') {
+        try {
+          const unsub = await logsApi.subscribeIndex((payload) => { handleEntries(payload); });
+          subscribed = typeof unsub === 'function';
+        } catch { /* ignore */ }
+      }
+      if (!subscribed) {
+        setInterval(async () => {
+          try { await handleEntries(await logsApi.index({ limit: 5 })); } catch { /* ignore */ }
+        }, 3000);
+      }
+      log(subscribed ? 'LLM 日志监控通道已开启（实时订阅）' : 'LLM 日志监控通道已开启（3 秒轮询）');
+    } catch (e) { log('LLM 日志通道安装失败', e); }
   }
 
   function installEventAndToastWatch() {
@@ -431,6 +499,7 @@
       installAjaxHook();
       installEventAndToastWatch();
       installChatWatch();
+      installLlmLogWatch();   // TT 主通道：订阅宿主 LLM 请求日志，429 最可靠来源
       bindUI();
       // 扩展页容器可能晚于 APP_READY 渲染：挂载失败就轮询重试
       if (!mountUI()) {

@@ -9,14 +9,15 @@
 - 429 过的节点进黑名单，本轮不再选中
 - 香港 / 台湾 / 澳门视为同一区，换区时整组排除
 
-## 检测通道（四条，任一命中即触发）
+## 检测通道（五条，任一命中即触发）
 
-1. 包裹 `window.fetch`，响应状态码 429 即触发
-2. 包裹 `jQuery.ajax`，jqXHR 失败且状态码 429 即触发
-3. 监听 `tauritavern:backend-error` 事件 + 观察 toastr 错误弹窗文本
-4. **观察聊天区 DOM**（TauriTavern 的 LLM 请求由 Rust 后端发起，前端 fetch 看不到 429；
-   错误会以文本形式直接渲染进聊天正文，如 `status: 429`、`Resource exhausted`）——
-   这是 TT 上的主力通道
+1. **订阅宿主 LLM 请求日志** `__TAURITAVERN__.api.dev.llmApiLogs`（实时订阅，
+   不支持时降级 3 秒轮询）——正文、摘要、测试连接等所有酒馆内部请求的成败
+   都进这个日志，429 字样在错误详情里，这是 TT 上最可靠的主通道
+2. 包裹 `window.fetch`，状态码 429 或错误响应正文含 429 字样即触发
+3. 包裹 `jQuery.ajax`，失败状态码 429 或响应文本含 429 字样即触发
+4. 监听 `tauritavern:backend-error` 事件 + 观察 toastr 错误弹窗文本
+5. 观察聊天区 DOM 文本（错误渲染进聊天正文时兜底）
 
 触发关键词：`429` / `Too Many Requests` / `rate limit` / `Resource exhausted`
 
