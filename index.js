@@ -6,7 +6,7 @@
   'use strict';
 
   const PLUGIN_ID = '429-auto-switch';
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   const LS_KEY = 'qs429_' + PLUGIN_ID;
   const TRIGGER_RE = /(?<!\d)429(?!\d)|too many requests|rate[\s_-]?limit/i;
   const COOLDOWN_MS = 15_000;
@@ -23,7 +23,6 @@
     secret: '',
     group: '🔰 节点选择',
     enabled: true,
-    hideBall: false,   // 隐藏悬浮球（收为屏幕边缘细条，点细条可恢复）
   };
 
   let settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -319,29 +318,27 @@
     }
   }
 
-  // ---------- UI：悬浮球 + 面板 ----------
-  const ROOT_ID = 'qs429-root';
-
-  function applyFabVisibility() {
-    const fab = document.querySelector('.qs429-fab');
-    if (fab) fab.classList.toggle('qs429-collapsed', !!settings.hideBall);
-  }
+  // ---------- UI：扩展页内置设置面板（无悬浮球） ----------
+  const ROOT_ID = 'qs429-settings';
 
   function mountUI() {
     if (document.getElementById(ROOT_ID)) return;
+    // SillyTavern 惯例：扩展把设置 HTML 追加到扩展页容器
+    const container = document.getElementById('extensions_settings')
+      || document.getElementById('extensions_settings2');
+    if (!container) return false;
     const root = document.createElement('div');
     root.id = ROOT_ID;
     root.innerHTML = `
-      <div class="qs429-fab" data-qs429="toggle" title="429 自动换节点">
+      <div class="qs429-drawer-toggle" data-qs429="drawer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
         </svg>
+        <b>429 自动换节点 v${VERSION}</b>
       </div>
-      <div class="qs429-panel" style="display:none">
-        <div class="qs429-title">429 自动换节点 v${VERSION}</div>
+      <div class="qs429-drawer-content" style="display:none">
         <div class="qs429-status" id="qs429-status">${statusLine}</div>
         <label class="qs429-row"><input type="checkbox" data-qs429-field="enabled" ${settings.enabled ? 'checked' : ''}> 启用自动切换</label>
-        <label class="qs429-row"><input type="checkbox" data-qs429-field="hideBall" ${settings.hideBall ? 'checked' : ''}> 隐藏悬浮球（点屏幕边缘细条可恢复）</label>
         <label class="qs429-row">接口 <input type="text" data-qs429-field="clashApi" value="${settings.clashApi}"></label>
         <label class="qs429-row">密钥 <input type="text" data-qs429-field="secret" value="${settings.secret}" placeholder="没有就留空"></label>
         <label class="qs429-row">策略组 <input type="text" data-qs429-field="group" value="${settings.group}"></label>
@@ -351,8 +348,8 @@
           <button data-qs429="reset">复位状态</button>
         </div>
       </div>`;
-    document.body.appendChild(root);
-    applyFabVisibility();
+    container.appendChild(root);
+    return true;
   }
 
   function bindUI() {
@@ -360,18 +357,9 @@
       const t = e.target.closest('[data-qs429]');
       if (!t) return;
       const action = t.getAttribute('data-qs429');
-      const panel = document.querySelector('.qs429-panel');
-      if (action === 'toggle') {
-        // 收起的细条点击 = 恢复完整悬浮球，而不是开面板
-        if (settings.hideBall) {
-          settings.hideBall = false;
-          saveAll();
-          applyFabVisibility();
-          const cb = document.querySelector('[data-qs429-field="hideBall"]');
-          if (cb) cb.checked = false;
-          return;
-        }
-        if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      if (action === 'drawer') {
+        const content = t.parentElement?.querySelector('.qs429-drawer-content');
+        if (content) content.style.display = content.style.display === 'none' ? 'block' : 'none';
       } else if (action === 'manual') {
         on429('manual');
       } else if (action === 'test') {
@@ -385,9 +373,8 @@
       const t = e.target.closest('[data-qs429-field]');
       if (!t) return;
       const field = t.getAttribute('data-qs429-field');
-      settings[field] = (field === 'enabled' || field === 'hideBall') ? t.checked : t.value.trim();
+      settings[field] = field === 'enabled' ? t.checked : t.value.trim();
       saveAll();
-      if (field === 'hideBall') applyFabVisibility();
       setStatus('设置已保存');
     });
   }
@@ -412,8 +399,14 @@
       installFetchHook();
       installAjaxHook();
       installEventAndToastWatch();
-      mountUI();
       bindUI();
+      // 扩展页容器可能晚于 APP_READY 渲染：挂载失败就轮询重试
+      if (!mountUI()) {
+        const t0 = Date.now();
+        const iv = setInterval(() => {
+          if (mountUI() || Date.now() - t0 > 30000) clearInterval(iv);
+        }, 1000);
+      }
       setStatus(`就绪 v${VERSION}（策略组：${settings.group}）`);
     } catch (e) {
       console.warn('[429换节点] 初始化失败', e);
