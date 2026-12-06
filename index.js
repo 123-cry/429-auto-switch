@@ -6,7 +6,7 @@
   'use strict';
 
   const PLUGIN_ID = '429-auto-switch';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const LS_KEY = 'qs429_' + PLUGIN_ID;
   const TRIGGER_RE = /(?<!\d)429(?!\d)|too many requests|rate[\s_-]?limit/i;
   const COOLDOWN_MS = 15_000;
@@ -23,6 +23,7 @@
     secret: '',
     group: '🔰 节点选择',
     enabled: true,
+    hideBall: false,   // 隐藏悬浮球（收为屏幕边缘细条，点细条可恢复）
   };
 
   let settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -321,6 +322,11 @@
   // ---------- UI：悬浮球 + 面板 ----------
   const ROOT_ID = 'qs429-root';
 
+  function applyFabVisibility() {
+    const fab = document.querySelector('.qs429-fab');
+    if (fab) fab.classList.toggle('qs429-collapsed', !!settings.hideBall);
+  }
+
   function mountUI() {
     if (document.getElementById(ROOT_ID)) return;
     const root = document.createElement('div');
@@ -335,6 +341,7 @@
         <div class="qs429-title">429 自动换节点 v${VERSION}</div>
         <div class="qs429-status" id="qs429-status">${statusLine}</div>
         <label class="qs429-row"><input type="checkbox" data-qs429-field="enabled" ${settings.enabled ? 'checked' : ''}> 启用自动切换</label>
+        <label class="qs429-row"><input type="checkbox" data-qs429-field="hideBall" ${settings.hideBall ? 'checked' : ''}> 隐藏悬浮球（点屏幕边缘细条可恢复）</label>
         <label class="qs429-row">接口 <input type="text" data-qs429-field="clashApi" value="${settings.clashApi}"></label>
         <label class="qs429-row">密钥 <input type="text" data-qs429-field="secret" value="${settings.secret}" placeholder="没有就留空"></label>
         <label class="qs429-row">策略组 <input type="text" data-qs429-field="group" value="${settings.group}"></label>
@@ -345,6 +352,7 @@
         </div>
       </div>`;
     document.body.appendChild(root);
+    applyFabVisibility();
   }
 
   function bindUI() {
@@ -354,6 +362,15 @@
       const action = t.getAttribute('data-qs429');
       const panel = document.querySelector('.qs429-panel');
       if (action === 'toggle') {
+        // 收起的细条点击 = 恢复完整悬浮球，而不是开面板
+        if (settings.hideBall) {
+          settings.hideBall = false;
+          saveAll();
+          applyFabVisibility();
+          const cb = document.querySelector('[data-qs429-field="hideBall"]');
+          if (cb) cb.checked = false;
+          return;
+        }
         if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
       } else if (action === 'manual') {
         on429('manual');
@@ -368,8 +385,9 @@
       const t = e.target.closest('[data-qs429-field]');
       if (!t) return;
       const field = t.getAttribute('data-qs429-field');
-      settings[field] = field === 'enabled' ? t.checked : t.value.trim();
+      settings[field] = (field === 'enabled' || field === 'hideBall') ? t.checked : t.value.trim();
       saveAll();
+      if (field === 'hideBall') applyFabVisibility();
       setStatus('设置已保存');
     });
   }

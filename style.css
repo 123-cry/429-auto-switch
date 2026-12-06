@@ -16,6 +16,18 @@
   cursor: pointer;
   touch-action: none;
 }
+/* 隐藏模式：收为屏幕右缘一条半透明细条，点它可恢复完整悬浮球 */
+#qs429-root .qs429-fab.qs429-collapsed {
+  right: 0;
+  width: 10px;
+  height: 56px;
+  border-radius: 8px 0 0 8px;
+  opacity: 0.4;
+  box-shadow: none;
+}
+#qs429-root .qs429-fab.qs429-collapsed svg {
+  display: none;
+}
 #qs429-root .qs429-fab svg {
   width: 22px;
   height: 22px;
